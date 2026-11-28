@@ -1,0 +1,7 @@
+# Personal shortcuts created by `python3 jobradar.py install` (point to this Mac's data folder)
+config.json
+data
+
+__pycache__/
+*.pyc
+.DS_Store

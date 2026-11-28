@@ -1,0 +1,103 @@
+{
+  "_help": "Edit this file to tune what JobRadar looks for. After editing, changes apply on the next scan (no restart needed).",
+
+  "your_name": "",
+
+  "role_keywords": [
+    "developer", "engineer", "programmer", "full stack", "full-stack", "fullstack",
+    "frontend", "front-end", "front end", "backend", "back-end", "back end",
+    "web developer", "software", "sde", "react", "next.js", "node", "python", "django",
+    "javascript", "typescript", "wordpress", "shopify", "webflow",
+    "data scientist", "data engineer",
+    "machine learning", "ml", "ai", "llm", "genai", "generative ai", "nlp", "computer vision"
+  ],
+
+  "skills": [
+    "react", "next.js", "nextjs", "node", "node.js", "javascript", "typescript", "html", "css",
+    "tailwind", "python", "django", "fastapi", "flask", "sql", "postgres", "mongodb",
+    "aws", "docker", "rest", "api", "graphql", "figma", "framer", "gsap", "three.js",
+    "pandas", "numpy", "scikit-learn", "pytorch", "tensorflow", "llm", "openai", "claude",
+    "langchain", "rag", "machine learning", "wordpress", "shopify"
+  ],
+
+  "exclude_title": [
+    "director", "vp", "vice president", "head of", "principal", "staff engineer", "distinguished",
+    "manager", "sales", "account executive", "recruiter", "talent", "marketing", "hr ",
+    "support specialist", "support engineer", "service desk", "helpdesk", "help desk", "customer success",
+    "writer", "copywriter", "qa tester", "legal", "counsel", "accountant", "finance",
+    "nurse", "physician", "pharmacy", "teacher", "tutor", "content reviewer", "annotator",
+    "analyst", "analytics engineer", "fraud analytics", "power bi", "powerbi", "tableau", "looker", "qlik", "business intelligence",
+    "bi developer", "bi engineer", "mis", "reporting", "excel",
+    "android", "ios", "embedded", "hardware", "firmware", "mechanical", "electrical"
+  ],
+
+  "_stack_help": "Titles with exclude_stacks are dropped. Front-end-only titles are dropped unless they also mention a fullstack term.",
+  "exclude_stacks": ["java", "j2ee", "spring", "spring boot", "springboot", ".net", "dotnet", "asp.net", "c#", "vb.net", "kotlin"],
+  "wanted_stacks": ["python", "django", "fastapi", "flask", "node", "node.js", "nodejs", "express", "mern", "mean", "machine learning", "llm", "ai"],
+  "exclude_frontend_only": true,
+  "frontend_terms": ["frontend", "front-end", "front end", "ui", "ux", "ui/ux", "react", "reactjs", "react.js", "react native",
+                     "angular", "angularjs", "vue", "vue.js", "vuejs", "next.js", "nextjs", "javascript", "typescript", "html", "css", "web designer"],
+  "fullstack_terms": ["full stack", "full-stack", "fullstack", "mern", "mean", "backend", "back-end", "back end", "python", "node", "node.js", "nodejs", "django"],
+
+  "india_terms": [
+    "india", "bengaluru", "bangalore", "mumbai", "pune", "hyderabad", "delhi", "new delhi",
+    "gurgaon", "gurugram", "noida", "chennai", "ahmedabad", "kolkata", "jaipur", "kochi",
+    "surat", "vadodara", "indore", "chandigarh", "coimbatore"
+  ],
+
+  "_cities_help": "Only on-site/hybrid jobs in these cities (plus remote jobs) are kept. Each city lists the spellings to match.",
+  "preferred_cities": {
+    "Ahmedabad": ["ahmedabad"],
+    "Mumbai": ["mumbai", "navi mumbai", "bombay"],
+    "Pune": ["pune"],
+    "Chennai": ["chennai", "madras"],
+    "Bengaluru": ["bengaluru", "bangalore", "bengaluru urban"],
+    "Hyderabad": ["hyderabad", "secunderabad"]
+  },
+
+  "worldwide_terms": [
+    "worldwide", "anywhere", "global", "remote", "apac", "asia", "asia pacific", "international"
+  ],
+
+  "_goal_help": "When this many jobs are marked Applied today, background checks pause until midnight. 0 = never pause.",
+  "daily_application_goal": 35,
+
+  "max_age_days": 21,
+  "min_score_to_save": 40,
+  "min_score_to_notify": 65,
+  "max_notifications_per_scan": 4,
+  "dashboard_port": 8765,
+
+  "himalayas_queries": ["developer", "python", "react", "full stack", "data", "machine learning", "ai engineer"],
+
+  "portal_queries": [
+    "python developer", "python full stack developer", "full stack developer", "web developer",
+    "data scientist", "machine learning engineer", "ai engineer", "mern stack developer"
+  ],
+  "portal_queries_per_run": 2,
+  "your_experience_years": 2,
+  "experience_stretch_years": 1,
+  "exclude_senior_titles": true,
+  "min_salary_lpa": 8,
+
+  "sources": {
+    "naukri": true,
+    "indeed": true,
+    "foundit": true,
+    "linkedin": true,
+    "internshala": true,
+    "remoteok": true,
+    "remotive": true,
+    "jobicy": true,
+    "himalayas": true,
+    "greenhouse": true,
+    "lever": true,
+    "ashby": true
+  },
+
+  "companies": {
+    "greenhouse": ["razorpaysoftwareprivatelimited", "groww", "druva", "inmobi", "databricks", "gitlab", "stripe", "okta", "airbnb", "cloudflare"],
+    "lever": ["cred", "zeta", "paytm", "meesho", "fampay", "mindtickle"],
+    "ashby": ["sarvam", "atlan"]
+  }
+}
