@@ -1,6 +1,6 @@
 # JobRadar
 
-A personal job hunter for macOS and Windows. It runs in the background, finds new jobs that match your
+A personal job hunter for macOS, Windows and Ubuntu. It runs in the background, finds new jobs that match your
 preferences, shows a notification in the top-right corner when a good one appears, and keeps
 track of every job you apply to in a local dashboard.
 
@@ -16,9 +16,9 @@ Everything stays on your own computer. Nothing is uploaded anywhere.
 
 | Needed | Why | Install |
 |---|---|---|
-| macOS or Windows 10/11 | Background running and notifications | – |
+| macOS, Windows 10/11 or Ubuntu (desktop) | Background running and notifications | – |
 | Python 3.9+ | Runs JobRadar | Usually already installed: `python3 --version` |
-| Google Chrome | Reads Naukri, Indeed, Foundit, LinkedIn, Internshala | https://www.google.com/chrome |
+| Google Chrome (or Playwright's Chromium on Ubuntu) | Reads Naukri, Indeed, Foundit, LinkedIn, Internshala | https://www.google.com/chrome |
 | Playwright | Lets Python drive Chrome | `python3 -m pip install playwright` |
 | terminal-notifier (optional) | Notifications that open the job when clicked | `brew install terminal-notifier` |
 
@@ -34,6 +34,24 @@ Without Chrome or Playwright, JobRadar still works but skips the five job portal
 On Windows, JobRadar runs as a hidden background process that starts automatically when you log in.
 Notifications appear in the bottom-right corner, and clicking one opens the job. Data is stored in
 `%LOCALAPPDATA%\JobRadar`. To stop it: `py jobradar.py uninstall`.
+
+## Set up on Ubuntu / Debian
+
+```bash
+cd "path/to/Job agent"
+bash setup-linux.sh
+```
+
+The script installs what's missing (`python3-venv`, `libnotify-bin`, `xdg-utils`, which asks for your
+password), creates a private Python environment in `.venv`, installs Playwright (and Playwright's
+Chromium if Google Chrome isn't installed), runs the first scan, and starts JobRadar.
+
+On Ubuntu, JobRadar runs in the background and starts automatically when you log in to the desktop.
+Notifications show in the top centre; on Ubuntu 24.04 and newer they have an **Open** button that opens the job.
+Data is stored in `~/.local/share/JobRadar`. To stop it: `.venv/bin/python jobradar.py uninstall`.
+
+It needs a desktop session (GNOME, KDE and others). It isn't meant for a headless server, because the
+job portals are read in a visible browser window.
 
 ## Set up on macOS (once)
 

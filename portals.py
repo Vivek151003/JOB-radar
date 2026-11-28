@@ -313,8 +313,12 @@ def run_portals(cfg: dict, sites: list[str], rotation: int, log, known_uids=froz
     t0 = _t.time()
     budget = int(cfg.get("portal_time_budget_seconds", 480))   # keep the Chrome window short-lived
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="chrome", headless=False,
-                                    args=["--window-size=1100,800", "--window-position=40,40"])
+        args = ["--window-size=1100,800", "--window-position=40,40"]
+        try:
+            browser = p.chromium.launch(channel="chrome", headless=False, args=args)
+        except Exception:
+            # No Google Chrome (e.g. Ubuntu with snap Chromium): use Playwright's own Chromium instead.
+            browser = p.chromium.launch(headless=False, args=args)
         ctx = browser.new_context(viewport={"width": 1100, "height": 800}, locale="en-IN",
                                   timezone_id="Asia/Kolkata")
         page = ctx.new_page()

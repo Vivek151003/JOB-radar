@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-JobRadar — a background job hunter for macOS and Windows.
+JobRadar — a background job hunter for macOS, Windows and Ubuntu.
 
   python3 jobradar.py install     # set up background scanning + dashboard (run once)
   python3 jobradar.py scan        # run one scan now (what the background agent runs)
@@ -10,7 +10,7 @@ JobRadar — a background job hunter for macOS and Windows.
   python3 jobradar.py open        # open the dashboard in your browser
   python3 jobradar.py test-notify # send a test notification
   python3 jobradar.py uninstall   # stop the background agent (keeps your data)
-  python3 jobradar.py run         # dashboard + scan every 10 min in one process (used on Windows/Linux)
+  python3 jobradar.py run         # dashboard + scan every 10 min in one process (used on Windows/Ubuntu)
 
 Only Python's standard library is used (plus Playwright for the job portals). Data lives in
 ~/Library/Application Support/JobRadar on macOS and %LOCALAPPDATA%\\JobRadar on Windows.
@@ -565,7 +565,17 @@ def notify(title: str, subtitle: str, message: str, open_url: str | None = None,
         return
     if not IS_MAC:
         if shutil.which("notify-send"):
-            subprocess.run(["notify-send", title, f"{subtitle}\n{message}"], timeout=15, capture_output=True)
+            body = f"{subtitle}\n{message}"
+            if open_url and shutil.which("xdg-open"):
+                # Wait for a click in a detached helper so the scan isn't blocked.
+                helper = ('r=$(notify-send -a JobRadar -A open=Open --wait "$1" "$2" 2>/dev/null) || '
+                          '{ notify-send -a JobRadar "$1" "$2"; exit 0; }; [ "$r" = open ] && xdg-open "$3"')
+                subprocess.Popen(["sh", "-c", helper, "jobradar", title, body, open_url],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            else:
+                subprocess.run(["notify-send", "-a", "JobRadar", title, body], timeout=15, capture_output=True)
+        else:
+            log("Install notifications with:  sudo apt install libnotify-bin")
         return
     tn = shutil.which("terminal-notifier") or next(
         (p for p in ("/opt/homebrew/bin/terminal-notifier", "/usr/local/bin/terminal-notifier") if os.path.exists(p)),
@@ -1211,11 +1221,55 @@ def uninstall_windows():
     print(f"Your tracked jobs are kept in {APP_HOME}")
 
 
+LINUX_AUTOSTART = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "jobradar.desktop"
+
+
+def install_linux():
+    import shlex
+    import signal
+    _copy_app_files()
+    if not shutil.which("notify-send"):
+        print("Note: for notifications run:  sudo apt install libnotify-bin")
+    # A tiny launcher script keeps paths with spaces (e.g. ".../Job agent/.venv") out of the .desktop file.
+    launcher = APP_HOME / "start-jobradar.sh"
+    launcher.write_text("#!/bin/sh\n"
+                        f"cd {shlex.quote(str(APP_HOME))} || exit 1\n"
+                        f"exec {shlex.quote(sys.executable)} {shlex.quote(str(APP_HOME / 'jobradar.py'))} run "
+                        f">> {shlex.quote(str(LOG_DIR / 'run.out.log'))} 2>&1\n")
+    launcher.chmod(0o755)
+    exec_path = str(launcher).replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$")
+    LINUX_AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
+    LINUX_AUTOSTART.write_text(
+        "[Desktop Entry]\nType=Application\nName=JobRadar\nComment=Background job alerts\n"
+        f'Exec="{exec_path}"\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\nTerminal=false\n')
+    old = _running_pid()
+    if old:
+        os.kill(old, signal.SIGTERM)
+        time.sleep(1)
+    with open(LOG_DIR / "run.out.log", "a") as out:
+        subprocess.Popen([sys.executable, str(APP_HOME / "jobradar.py"), "run"], cwd=APP_HOME,
+                         stdout=out, stderr=out, start_new_session=True)
+    print("✓ JobRadar now runs in the background and starts automatically when you log in.")
+    print(f"\nDashboard: {dashboard_url(load_config())}")
+    print(f"Data + settings: {APP_HOME}")
+
+
+def uninstall_linux():
+    import signal
+    LINUX_AUTOSTART.unlink(missing_ok=True)
+    pid = _running_pid()
+    if pid:
+        os.kill(pid, signal.SIGTERM)
+    PID_PATH.unlink(missing_ok=True)
+    print("✓ JobRadar stopped and removed from startup.")
+    print(f"Your tracked jobs are kept in {APP_HOME}")
+
+
 def install():
     if IS_WIN:
         return install_windows()
     if not IS_MAC:
-        sys.exit("On Linux, run `python3 jobradar.py run` (e.g. from your desktop's autostart) instead of install.")
+        return install_linux()
     try:
         import playwright  # noqa: F401
     except ImportError:
@@ -1270,6 +1324,8 @@ def install():
 def uninstall():
     if IS_WIN:
         return uninstall_windows()
+    if not IS_MAC:
+        return uninstall_linux()
     uid = os.getuid()
     for label in (SCAN_LABEL, DASH_LABEL):
         _launchctl("bootout", f"gui/{uid}/{label}")
@@ -1288,8 +1344,7 @@ def status_cmd():
     else:
         pid = _running_pid()
         print(f"JobRadar background process: {'running (pid ' + str(pid) + ')' if pid else 'NOT running'}")
-        if IS_WIN:
-            print(f"Starts at login: {'yes' if WIN_STARTUP.exists() else 'no'}")
+        print(f"Starts at login: {'yes' if (WIN_STARTUP if IS_WIN else LINUX_AUTOSTART).exists() else 'no'}")
     con = db()
     s = stats(con)
     print("\nTracked jobs:", ", ".join(f"{k}={v}" for k, v in s["counts"].items()))
