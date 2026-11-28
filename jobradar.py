@@ -659,6 +659,11 @@ def _scan(force: bool = False) -> dict:
     matcher = Matcher(cfg)
     con = db()
 
+    # Paused from the dashboard -> no background checks until resumed. ("Scan now" still works.)
+    if not force and is_paused(con):
+        log("Scan: background checks are paused from the dashboard.")
+        return {"paused": True}
+
     # Daily goal reached -> background checks rest until local midnight. ("Scan now" still works.)
     goal = cfg.get("daily_application_goal") or 0
     if goal and not force:
@@ -802,7 +807,7 @@ def _scan(force: bool = False) -> dict:
     con.commit()
     log(f"Scan done: {len(new_matches)} new relevant jobs, {len(to_notify)} above alert threshold"
         + (" (first run: seeded silently)" if first_run else ""))
-    return {"due": due, "new": len(new_matches), "alerts": len(to_notify)}
+    return {"due": due_all, "new": len(new_matches), "alerts": len(to_notify)}
 
 
 # ───────────────────────────── tracker helpers ─────────────────────────────
@@ -891,7 +896,10 @@ def settings_save(data: dict) -> dict:
 
     def num(key, lo, hi, cast=float):
         if key in data and data[key] not in (None, ""):
-            v = cast(data[key])
+            try:
+                v = cast(float(data[key]))
+            except (TypeError, ValueError):
+                raise ValueError(f"{key.replace('_', ' ')} must be a number")
             if not lo <= v <= hi:
                 raise ValueError(f"{key} must be between {lo} and {hi}")
             cfg[key] = int(v) if float(v).is_integer() else v
@@ -974,6 +982,20 @@ def refilter(con, cfg) -> dict:
     return {"hidden": hidden, "restored": restored}
 
 
+def is_paused(con) -> bool:
+    row = con.execute("SELECT v FROM meta WHERE k='paused'").fetchone()
+    return bool(row and row["v"])
+
+
+def set_paused(con, paused: bool):
+    if paused:
+        con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES('paused',?)", (now_iso(),))
+    else:
+        con.execute("DELETE FROM meta WHERE k='paused'")
+    con.commit()
+    log("Background checks " + ("paused" if paused else "resumed") + " from the dashboard.")
+
+
 def stats(con) -> dict:
     counts = {s: 0 for s in STATUSES}
     for r in con.execute("SELECT status, COUNT(*) c FROM jobs GROUP BY status"):
@@ -988,6 +1010,8 @@ def stats(con) -> dict:
         found_today=con.execute("SELECT COUNT(*) FROM jobs WHERE found_at>=? AND source!='manual'", (today,)).fetchone()[0],
         applied_week=con.execute("SELECT COUNT(*) FROM jobs WHERE applied_at>=?", (week,)).fetchone()[0],
         applied_today=applied_today(con),
+        paused=is_paused(con),
+        paused_since=(con.execute("SELECT v FROM meta WHERE k='paused'").fetchone() or [None])[0],
         daily_goal=load_config().get("daily_application_goal") or 0,
         profile={k: load_config().get(k) for k in ("your_name", "your_experience_years", "min_salary_lpa")}
                 | {"cities": list((load_config().get("preferred_cities") or {}).keys())},
@@ -1016,12 +1040,19 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}") if n else {}
 
+    def _local_host(self):
+        # Only answer requests addressed to this machine (blocks DNS-rebinding tricks from websites).
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+        return host in ("127.0.0.1", "localhost", "::1")
+
     def _same_origin(self):
         # Block other websites from changing your tracker via the browser.
         origin = self.headers.get("Origin")
         return origin is None or urllib.parse.urlparse(origin).hostname in ("127.0.0.1", "localhost")
 
     def do_GET(self):
+        if not self._local_host():
+            return self._send(403, {"error": "forbidden"})
         u = urllib.parse.urlparse(self.path)
         con = db()
         try:
@@ -1077,7 +1108,7 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
 
     def do_POST(self):
-        if not self._same_origin():
+        if not self._local_host() or not self._same_origin():
             return self._send(403, {"error": "forbidden"})
         u = urllib.parse.urlparse(self.path)
         con = db()
@@ -1091,6 +1122,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"id": add_manual(con, self._body())})
             if u.path == "/api/settings":
                 return self._send(200, {"ok": True, **settings_save(self._body())})
+            if u.path == "/api/pause":
+                set_paused(con, bool(self._body().get("paused")))
+                return self._send(200, {"ok": True, "paused": is_paused(con)})
             if u.path == "/api/scan":
                 extra = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS} if IS_WIN
                          else {"start_new_session": True})
@@ -1346,6 +1380,8 @@ def status_cmd():
         print(f"JobRadar background process: {'running (pid ' + str(pid) + ')' if pid else 'NOT running'}")
         print(f"Starts at login: {'yes' if (WIN_STARTUP if IS_WIN else LINUX_AUTOSTART).exists() else 'no'}")
     con = db()
+    if is_paused(con):
+        print("Background checks: PAUSED from the dashboard (click Resume there to restart them)")
     s = stats(con)
     print("\nTracked jobs:", ", ".join(f"{k}={v}" for k, v in s["counts"].items()))
     print("Found today:", s["found_today"], "| Applied this week:", s["applied_week"])

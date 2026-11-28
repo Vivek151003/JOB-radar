@@ -10,7 +10,6 @@ captcha page, that site is paused for several hours instead of retried.
 from __future__ import annotations
 
 import html
-import json
 import random
 import re
 import urllib.parse

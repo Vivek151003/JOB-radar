@@ -70,10 +70,12 @@
 
   /* ── header ── */
   header { display: flex; align-items: flex-end; gap: 16px; padding: 18px 6px 6px; flex-wrap: wrap; }
+  .hello { flex: 1 1 0; min-width: 280px; }
+  header .grow { display: none; }
   .hello h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
   .hello p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; }
   .grow { flex: 1; }
-  .search { display: flex; align-items: center; gap: 8px; width: 300px; height: 40px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); }
+  .search { display: flex; align-items: center; gap: 8px; width: 250px; height: 40px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
   .search input::placeholder { color: var(--ink-3); }
   .search kbd { font: 12px/1 inherit; padding: 3px 6px; border-radius: 6px; background: var(--fill); color: var(--ink-3); }
@@ -84,6 +86,16 @@
   .btn.white:hover { background: rgba(255, 255, 255, .86); }
   .btn:active { transform: scale(.97); }
   .btn:disabled { opacity: .6; cursor: default; }
+  .btn.icon-only { width: 40px; padding: 0; justify-content: center; }
+  .btn.small { height: 34px; padding: 0 14px; font-size: 13px; background: var(--fill); box-shadow: none; }
+  .btn.small:hover { background: var(--fill-2); }
+  .mobile-only { display: none; }
+  .btn.paused { background: rgba(244, 194, 122, .22); color: var(--amber); }
+  .btn.paused:hover { background: rgba(244, 194, 122, .32); }
+  .live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); margin-right: 8px; vertical-align: 1px;
+          box-shadow: 0 0 0 0 rgba(126, 226, 184, .6); animation: pulse 2.4s ease-out infinite; }
+  .live.off { background: var(--amber); animation: none; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(126, 226, 184, 0); } 100% { box-shadow: 0 0 0 0 rgba(126, 226, 184, 0); } }
   .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ── panels ── */
@@ -241,6 +253,7 @@
     header { padding: 10px 4px 2px; }
     .hello h1 { font-size: 28px; }
     .search { order: 3; width: 100%; }
+    .mobile-only { display: inline-flex; }
     .mtabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
     .mtabs .nav-item { width: auto; flex: none; padding: 7px 14px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
     .mtabs .nav-item.on { background: #fff; color: #111; }
@@ -280,8 +293,8 @@
         <input id="q" type="search" placeholder="Search roles, companies, skills" aria-label="Search jobs" autocomplete="off">
         <kbd>/</kbd>
       </label>
-      <button class="btn glass" onclick="openSettings()" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Preferences</button>
-      <button class="btn glass" onclick="openAdd()"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log application</button>
+      <button class="btn glass" id="pauseBtn" onclick="togglePause()"></button>
+      <button class="btn glass icon-only mobile-only" onclick="openSettings()" aria-label="Preferences" title="Preferences"><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
       <button class="btn white" id="scanBtn" onclick="scanNow()"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>Scan now</span></button>
     </header>
 
@@ -310,6 +323,7 @@
       <div class="t-top">
         <h2 id="listTitle">To review</h2><span class="count num" id="listCount"></span>
         <span class="grow"></span>
+        <button class="btn glass small" onclick="openAdd()"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log application</button>
         <div class="seg" role="group" aria-label="Sort">
           <button data-sort="recent" onclick="setSort('recent')">Newest</button>
           <button data-sort="score" onclick="setSort('score')">Best match</button>
@@ -477,7 +491,17 @@ function renderHeader() {
   const nm = (st.profile && st.profile.your_name) ? ", " + st.profile.your_name : "";
   document.getElementById("hello").textContent = (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + nm;
   const date = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-  document.getElementById("today").textContent = `${date} · ${st.last_scan ? "last checked " + ago(new Date(st.last_scan * 1000)) : "waiting for the first check"}`;
+  const goalDone = st.daily_goal && st.applied_today >= st.daily_goal;
+  const state = st.paused ? `<span class="live off"></span>Background checks paused`
+    : goalDone ? `<span class="live off"></span>Paused for today (goal reached)`
+    : `<span class="live"></span>Watching for new jobs`;
+  document.getElementById("today").innerHTML = `${state} · ${esc(date)} · ${st.last_scan ? "last checked " + ago(new Date(st.last_scan * 1000)) : "waiting for the first check"}`;
+  const pb = document.getElementById("pauseBtn");
+  pb.classList.toggle("paused", !!st.paused);
+  pb.title = st.paused ? "Restart background checks and notifications" : "Stop background checks and notifications. The dashboard keeps working.";
+  pb.innerHTML = st.paused
+    ? `${I('<path d="M7 4v16l13-8z"/>')}Resume checks`
+    : `${I('<path d="M8 5v14M16 5v14"/>')}Pause checks`;
 }
 
 function renderGoal() {
@@ -653,6 +677,16 @@ async function saveSettings(e) {
     toast("Preferences saved" + (bits.length ? ". " + bits.join(", ") : ""));
     load();
   } catch (err) { toast("Could not save: " + err.message); }
+  finally { b.disabled = false; }
+}
+async function togglePause() {
+  const pause = !st.paused;
+  const b = document.getElementById("pauseBtn"); b.disabled = true;
+  try {
+    await api("/api/pause", { paused: pause });
+    toast(pause ? "Background checks paused. No scans or notifications until you resume." : "Background checks resumed");
+    st = await api("/api/stats"); renderAll();
+  } catch (e) { toast("Could not change: " + e.message); }
   finally { b.disabled = false; }
 }
 function openAdd() { document.getElementById("addDlg").showModal(); }
